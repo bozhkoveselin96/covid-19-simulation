@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+backend/vendor/
+
+# Build output
+frontend/dist/
+*.tsbuildinfo
+
+# Tool caches
+backend/.phpunit.cache/
+.phpunit.result.cache
+.vite/
+.eslintcache
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

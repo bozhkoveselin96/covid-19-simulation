@@ -1,0 +1,1263 @@
+/*
+ * "The Outbreak": a daily bulletin printed on paper.
+ * Ink black, one red spot colour for infection, blue hatching for recovery.
+ * State is always shown by shape or texture as well as colour:
+ * open circle = healthy, solid = infected, hatched = recovered.
+ */
+
+/* ───────────────────────── Tokens ───────────────────────── */
+:root {
+  color-scheme: light;
+
+  --paper: #f3eee4;
+  --paper-deep: #e9e2d4;
+  --ink: #1b1915;
+  --ink-soft: #4a453d;
+  --ink-muted: #6e675c;
+  --rule: rgba(27, 25, 21, 0.85);
+  --rule-light: rgba(27, 25, 21, 0.18);
+
+  --healthy: #1b1915;
+  --healthy-fill: #e3dccd;
+  --infected: #c43a2f;
+  --recovered: #1d63a8;
+  --recovered-ground: #dfe5ea;
+
+  --serif: 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--paper);
+  /* Paper grain. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--infected);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--infected);
+  color: var(--paper);
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--ink-soft);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+/* Small caps labels used across the page. */
+.section-label,
+.field__label,
+.dateline,
+.masthead__meta,
+.figure__number,
+.number__label,
+.speed,
+.view-toggle,
+.tooltip__title,
+.outcome__facts dt {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.section-label {
+  margin: 0 0 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* ───────────────────────── Page and masthead ───────────────────────── */
+.page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 32px 48px;
+}
+
+.masthead {
+  text-align: center;
+  border-bottom: 4px double var(--rule);
+  padding-bottom: 14px;
+  margin-bottom: 28px;
+}
+
+.masthead__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-soft);
+}
+
+.masthead__title {
+  margin: 10px 0 0;
+  font-size: clamp(3.2rem, 10vw, 7.4rem);
+  font-weight: 800;
+  font-variation-settings: 'opsz' 72;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+
+.masthead__tagline {
+  margin: 8px auto 0;
+  max-width: 620px;
+  font-style: italic;
+  font-size: 1.12rem;
+  color: var(--ink-soft);
+}
+
+.colophon {
+  margin-top: 48px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.colophon p {
+  margin: 0 0 4px;
+}
+
+.colophon p + p {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ───────────────────────── Columns ───────────────────────── */
+.front-page {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 0;
+  align-items: start;
+}
+
+.setup {
+  position: sticky;
+  top: 20px;
+  padding-right: 28px;
+}
+
+.lead {
+  min-width: 0;
+  padding-left: 28px;
+  border-left: 1px solid var(--rule);
+}
+
+@media (max-width: 960px) {
+  .front-page {
+    grid-template-columns: 1fr;
+  }
+
+  .setup {
+    position: static;
+    padding-right: 0;
+    padding-bottom: 28px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .lead {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .page {
+    padding: 18px 16px 32px;
+  }
+
+  .masthead__meta span + span {
+    display: none;
+  }
+}
+
+/* ───────────────────────── Setup column ───────────────────────── */
+.setup__form {
+  display: grid;
+  gap: 20px;
+}
+
+.setup__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field__label {
+  color: var(--ink-soft);
+}
+
+.field__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.field__number {
+  width: 3.2ch;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted transparent;
+  background: transparent;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.field__number:hover,
+.field__number:focus {
+  border-bottom-color: var(--ink);
+  outline: none;
+}
+
+.field__number::-webkit-inner-spin-button,
+.field__number::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.field__unit {
+  font-style: italic;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.field__hint,
+.field__error {
+  margin: 0;
+  font-size: 0.86rem;
+  font-style: italic;
+}
+
+.field__hint {
+  color: var(--ink-muted);
+}
+
+.field__error {
+  color: var(--infected);
+}
+
+/* A thin ink rule with a paper bead for a thumb. */
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 50% / var(--fill, 0%) 3px no-repeat,
+    linear-gradient(var(--rule-light), var(--rule-light)) 0 50% / 100% 1px no-repeat;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform 0.12s ease;
+}
+
+.range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.range:hover::-webkit-slider-thumb,
+.range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.2);
+  background: var(--infected);
+  border-color: var(--infected);
+}
+
+.zero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-button:hover {
+  color: var(--infected);
+}
+
+/* The one loud element: a black block with a red offset, like a misregistered print. */
+.press-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 14px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 5px 5px 0 var(--infected);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.press-button span:last-child {
+  font-size: 1.1rem;
+  transition: transform 0.2s ease;
+}
+
+.press-button:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--infected);
+}
+
+.press-button:hover:not(:disabled) span:last-child {
+  transform: translateX(4px);
+}
+
+.press-button:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--infected);
+}
+
+.press-button:disabled {
+  opacity: 0.7;
+}
+
+.rules {
+  margin-top: 32px;
+}
+
+.rules__list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.rules__list li + li {
+  margin-top: 6px;
+}
+
+.rules__list li::marker {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.rules__arrows {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--infected);
+  white-space: nowrap;
+}
+
+/* ───────────────────────── Story ───────────────────────── */
+.dateline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+}
+
+.headline {
+  margin: 0;
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  font-weight: 700;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.dek {
+  margin: 10px 0 0;
+  max-width: 62ch;
+  font-size: 1.15rem;
+  font-style: italic;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.story__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 28px;
+  margin-top: 24px;
+  align-items: start;
+}
+
+.story__side {
+  display: grid;
+  gap: 24px;
+}
+
+@media (max-width: 1140px) {
+  .story__columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.correction {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--infected);
+  border-left-width: 4px;
+  color: var(--ink);
+}
+
+.correction strong {
+  color: var(--infected);
+}
+
+.shortcuts {
+  margin: 8px 0 0;
+  text-align: right;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+/* ───────────────────────── Figures ───────────────────────── */
+.figure {
+  margin: 0;
+}
+
+.figure--preview {
+  margin-top: 24px;
+}
+
+.figure__head,
+.figure__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+
+.figure__head {
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.figure__foot {
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-light);
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.figure__number {
+  font-style: normal;
+  color: var(--infected);
+  margin-right: 4px;
+}
+
+.figure__title {
+  font-style: italic;
+  font-size: 1.05rem;
+}
+
+.figure__note {
+  color: var(--ink-muted);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* State symbols, shared by the grid, the key, the numbers and the tooltip. */
+.mark {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.mark--healthy {
+  border: 1.5px solid var(--healthy);
+}
+
+.mark--infected {
+  background: var(--infected);
+}
+
+.mark--recovered {
+  border: 1.5px solid var(--recovered);
+  background: repeating-linear-gradient(-45deg, var(--recovered) 0 1.4px, transparent 1.4px 3.2px);
+}
+
+.mark--zero {
+  border: 1.5px dashed var(--ink);
+  width: 13px;
+  height: 13px;
+}
+
+/* ───────────────────────── The world ───────────────────────── */
+.world {
+  --gap: clamp(3px, 0.7vw, 8px);
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--gap);
+  width: min(100%, calc(var(--columns) * 52px), calc(62vh * var(--columns) / var(--rows)));
+  margin: 0 auto;
+  padding: 18px;
+  border: 1px solid var(--rule);
+  background: color-mix(in oklab, var(--paper) 70%, white);
+  box-shadow: 4px 4px 0 var(--paper-deep);
+}
+
+.world--dense {
+  --gap: clamp(1px, 0.35vw, 4px);
+  padding: 12px;
+}
+
+.cell {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--healthy);
+  border-radius: 50%;
+  background: transparent;
+  /* State changes are instant: a fading red under blue hatching reads as a fourth, purple state. */
+  transition: transform 0.2s ease;
+}
+
+.world--dense .cell {
+  border-width: 1.25px;
+}
+
+.cell--infected {
+  border-color: var(--infected);
+  background: var(--infected);
+}
+
+.cell--recovered {
+  border-color: var(--recovered);
+  background: repeating-linear-gradient(-45deg, var(--recovered) 0 1.6px, transparent 1.6px 4px);
+}
+
+.world--dense .cell--recovered {
+  background: repeating-linear-gradient(-45deg, var(--recovered) 0 1px, transparent 1px 2.6px);
+}
+
+/* A new case lands like a drop of red ink that bleeds outward. */
+.cell--new {
+  animation: ink-drop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.cell--new::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--infected);
+  pointer-events: none;
+  animation: bleed 0.75s ease-out forwards;
+}
+
+.cell--zero::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--gap) * -0.5 - 2px);
+  border: 1.5px dashed var(--ink);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: turn 12s linear infinite;
+}
+
+.world--pickable .cell {
+  cursor: pointer;
+}
+
+.world--pickable .cell:hover {
+  transform: scale(1.15);
+  background: var(--healthy-fill);
+}
+
+.world--pickable .cell--zero,
+.world--pickable .cell--zero:hover {
+  background: var(--infected);
+  border-color: var(--infected);
+}
+
+@keyframes ink-drop {
+  from {
+    transform: scale(0.4);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes bleed {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ───────────────────────── By the numbers ───────────────────────── */
+.numbers__list {
+  margin: 0;
+  display: grid;
+  gap: 18px;
+}
+
+@media (max-width: 1140px) {
+  .numbers__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .numbers__list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.number {
+  --tone: var(--healthy);
+}
+
+.number--infected {
+  --tone: var(--infected);
+}
+
+.number--recovered {
+  --tone: var(--recovered);
+}
+
+.number dd {
+  margin: 0;
+}
+
+.number__label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-soft);
+}
+
+.number__value {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 3rem;
+  font-weight: 700;
+  font-variation-settings: 'opsz' 72;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.number__share {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+.number__bar {
+  height: 6px;
+  margin-top: 8px !important;
+  border: 1px solid var(--rule-light);
+}
+
+.number__bar span {
+  display: block;
+  width: var(--share);
+  height: 100%;
+  background: var(--tone);
+  transition: width 0.4s ease;
+}
+
+.number--healthy .number__bar span {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px);
+}
+
+.number--recovered .number__bar span {
+  background: repeating-linear-gradient(-45deg, var(--recovered) 0 1.4px, transparent 1.4px 3.2px);
+}
+
+.number__delta {
+  margin-top: 4px !important;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+/* ───────────────────────── Outcome stamp ───────────────────────── */
+.outcome {
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.stamp {
+  --stamp: var(--recovered);
+  display: grid;
+  justify-items: center;
+  width: fit-content;
+  margin: 4px auto 22px;
+  padding: 8px 18px 6px;
+  border: 3px solid var(--stamp);
+  border-radius: 6px;
+  outline: 1.5px solid var(--stamp);
+  outline-offset: 3px;
+  color: var(--stamp);
+  font-family: var(--mono);
+  text-transform: uppercase;
+  mix-blend-mode: multiply;
+  /* Uneven ink: knock some speckles out of the stamp. */
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.stamp--ongoing {
+  --stamp: var(--infected);
+}
+
+.stamp__small {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+}
+
+.stamp__big {
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+}
+
+.outcome__facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.outcome__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px dotted var(--rule-light);
+}
+
+.outcome__facts dt {
+  color: var(--ink-muted);
+}
+
+.outcome__facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ───────────────────────── Press bar (playback) ───────────────────────── */
+.press-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin-top: 28px;
+  padding: 14px 0 10px;
+  border-top: 2px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.press-bar__buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text-button {
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--infected);
+}
+
+.text-button:disabled {
+  opacity: 0.3;
+}
+
+.play-button {
+  min-width: 92px;
+  padding: 8px 14px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 var(--infected);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.play-button:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--infected);
+}
+
+.play-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--infected);
+}
+
+/* A printer's ruler: one tick a day, numbers on the major ticks, a red needle for today. */
+.ruler {
+  --thumb: 18px;
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  height: 44px;
+}
+
+.ruler__ticks {
+  position: absolute;
+  inset: 0 calc(var(--thumb) / 2);
+  border-bottom: 1px solid var(--ink);
+}
+
+.ruler__tick {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--at) * 100%);
+  width: 1px;
+  height: 7px;
+  background: var(--ink-soft);
+}
+
+.ruler__tick--major {
+  height: 14px;
+  background: var(--ink);
+}
+
+.ruler__number {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+}
+
+.ruler__ticks::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: calc(var(--position) * 100%);
+  height: 3px;
+  background: var(--infected);
+}
+
+.ruler__input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+.ruler__input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: 44px;
+  background: linear-gradient(90deg, transparent 7px, var(--infected) 7px 11px, transparent 11px);
+}
+
+.ruler__input::-moz-range-thumb {
+  width: 4px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: var(--infected);
+}
+
+.ruler__input::-moz-range-track {
+  background: transparent;
+}
+
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-muted);
+}
+
+.speed__label {
+  margin-right: 6px;
+}
+
+.speed__option {
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: inherit;
+  color: var(--ink-soft);
+}
+
+.speed__option:hover {
+  color: var(--ink);
+}
+
+.speed__option[aria-checked='true'] {
+  border-bottom-color: var(--infected);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ───────────────────────── Chart ───────────────────────── */
+.chart {
+  margin-top: 36px;
+}
+
+.view-toggle {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.view-toggle button {
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  background: none;
+  font: inherit;
+  color: var(--ink-muted);
+}
+
+.view-toggle button[aria-checked='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.chart__plot {
+  position: relative;
+}
+
+.chart__plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart__grid {
+  stroke: var(--ink);
+  stroke-opacity: 0.2;
+  stroke-dasharray: 1 3;
+}
+
+.chart__tick {
+  fill: var(--ink-muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.area--infected {
+  fill: var(--infected);
+}
+
+.area--healthy {
+  fill: var(--healthy-fill);
+}
+
+.hatch__ground {
+  fill: var(--recovered-ground);
+}
+
+.hatch__line {
+  stroke: var(--recovered);
+  stroke-width: 2.2;
+}
+
+.chart__gap {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart__label {
+  fill: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.chart__today line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.chart__today path {
+  fill: var(--ink);
+}
+
+.chart__crosshair {
+  stroke: var(--ink);
+  stroke-opacity: 0.55;
+  stroke-dasharray: 3 3;
+}
+
+.chart__dot {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.dot--infected {
+  fill: var(--infected);
+}
+
+.dot--recovered {
+  fill: var(--recovered);
+}
+
+.chart__hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 3;
+  min-width: 170px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-size: 0.92rem;
+  pointer-events: none;
+  transform: translateX(14px);
+}
+
+.tooltip--left {
+  transform: translateX(calc(-100% - 14px));
+}
+
+.tooltip__title {
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule-light);
+}
+
+.tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tooltip__row strong {
+  margin-left: auto;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.table-wrap {
+  max-height: 320px;
+  overflow: auto;
+  border-bottom: 1px solid var(--rule);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 6px 12px;
+  text-align: right;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table tbody tr {
+  cursor: pointer;
+  border-bottom: 1px dotted var(--rule-light);
+}
+
+.table tbody tr:hover {
+  background: var(--paper-deep);
+}
+
+.table tbody tr.is-current {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ───────────────────────── Preferences ───────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cell--infected {
+    background: CanvasText;
+  }
+}

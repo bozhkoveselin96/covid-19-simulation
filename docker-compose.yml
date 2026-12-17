@@ -1,0 +1,46 @@
+name: covid-19-simulation
+
+services:
+  # PHP 8.6 API: POST /api/simulations
+  api:
+    build:
+      context: ./backend
+      target: prod
+    restart: unless-stopped
+
+  # React app served by nginx, which also forwards /api to the API.
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8090}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Hot-reloading frontend: docker compose --profile dev up
+  web-dev:
+    profiles: [dev]
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm ci --no-audit --no-fund && npm run dev"
+    environment:
+      API_TARGET: http://api:8000
+    volumes:
+      - ./frontend:/app
+      - web-dev-node-modules:/app/node_modules
+    ports:
+      - "${DEV_PORT:-5173}:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Static analysis and tests: docker compose run --rm api-check
+  api-check:
+    profiles: [tools]
+    build:
+      context: ./backend
+      target: dev
+
+volumes:
+  web-dev-node-modules:
